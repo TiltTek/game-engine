@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=8dc44608d1e9b1a36269e0ea97c86fd6ec2398dafb013b981802a2e9d5e834dd -->
+<!-- phil-dev source-sha256=be071c1ea302e99fbd5c0ac8e3d258c88fac53863ff120b566eac2db07714d5f -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,40 @@
 Tous les changements notables de `tilttek/game-engine` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.2.0-alpha - 2026-12-18
+
+`Tables::log()` et `Tables::finishedLog()` donnent des `LogPages` au lieu
+d'un `GameLog`.
+
+### Ajouté
+
+- `LogPage` et `Tables::finishedLogPage()` : le journal d'une table terminée une page à la fois — son en-tête, germe
+  compris, et au plus `LogPage::MAX_MOVES` (256) coups à partir d'une place donnée, lus fenêtre par fenêtre dans le
+  magasin —, refusé comme `finishedLog()` et avec `ConcurrentMove` quand le journal a changé pendant la lecture de la
+  page ; `LoggedMove::toArray()`.
+- `LogPages` : le journal d'une table lu une page à la fois, chaque page lue dans le magasin seulement quand on
+  l'atteint, et `moves()`, tous les coups dans l'ordre sans tenir plus d'une page à la fois ; `Engine::replayPages()`
+  le rejoue, et le vérifie contre un engagement quand on en donne un, comme `replay()` et `verify()` le font d'un
+  `GameLog`.
+- `Tables` prend un dernier argument, `pageMoves`, le nombre maximal de coups d'une page, de 1 à `LogPage::MAX_MOVES`
+  (la valeur par défaut) ; `LogPage` prend la même taille en dernier argument, et `LogPage::checkSize()` refuse une
+  taille hors bornes.
+
+### Modifié
+
+- `Tables::log()` et `Tables::finishedLog()` donnent des `LogPages`, plus le `GameLog` entier : l'en-tête est lu à
+  l'appel, les coups page par page à mesure qu'on les parcourt, et chaque page lève `ConcurrentMove` quand le journal
+  a changé depuis la lecture de son en-tête — un autre germe ou une autre révision. `GameLog::fromArray()` relit
+  toujours les coups mis bout à bout ; `Tables` n'appelle plus `LogStore::load()`.
+
+### Sécurité
+
+- Montrer le journal d'une table terminée n'oblige plus à le tenir en entier : une longue partie, jusqu'à 100 000 coups
+  de 16 Kio, pouvait épuiser la mémoire du processus qui le montrait. `finishedLogPage()` donne une page bornée qui
+  garde les vérifications de `finishedLog()` (audit T-46).
+- `log()` et `finishedLog()` non plus, que le serveur appelle pour vérifier un journal : elles le lisent une page à la
+  fois, si bien que le rejeu d'un long journal ne tient qu'une page de coups à la fois.
 
 ## 0.1.2-alpha - 2026-12-16
 
